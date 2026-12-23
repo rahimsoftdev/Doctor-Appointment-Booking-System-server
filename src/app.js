@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import { toNodeHandler } from "better-auth/node";
 import { getAuth } from "./config/auth.js";
-import authRoutes from "./modules/auth/auth.routes.js";
+import router from "./router.js";
 
 const app = express();
 
@@ -32,8 +32,8 @@ app.all("/api/auth/{*any}", (req, res, next) => {
 app.use(express.json());
 app.use(cookieParser());
 
-// Modular Auth API routes (Register, Login, Google JWT Sync, Me, Logout)
-app.use("/api/v1/auth", authRoutes);
+// Central API v1 router
+app.use("/api/v1", router);
 
 // Health check routes
 app.get("/", (req, res) => {
