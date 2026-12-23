@@ -212,3 +212,54 @@ export async function verifyStripeSessionAndCreateBooking(user, sessionId) {
     throw paymentErr;
   }
 }
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Admin: list all payments with search, status filter, pagination, and total revenue
+export async function getAllPayments({
+  search = "",
+  status,
+  page = 1,
+  limit = 10,
+} = {}) {
+  const filter = {};
+  if (status) {
+    filter.status = status;
+  }
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [
+      { patientName: regex },
+      { patientEmail: regex },
+      { doctorName: regex },
+      { transactionId: regex },
+    ];
+  }
+
+  const skip = (page - 1) * limit;
+
+  const [payments, total, revenueAgg] = await Promise.all([
+    Payment.find(filter)
+      .sort({ verifiedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Payment.countDocuments(filter),
+    Payment.aggregate([
+      { $match: { status: "Paid" } },
+      { $group: { _id: null, totalRevenue: { $sum: "$amount" } } },
+    ]),
+  ]);
+
+  return {
+    payments,
+    totalRevenue: revenueAgg[0]?.totalRevenue || 0,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    },
+  };
+}

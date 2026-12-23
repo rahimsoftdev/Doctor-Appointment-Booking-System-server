@@ -31,3 +31,18 @@ export const verifyCheckoutSessionSchema = z.object({
     .trim()
     .min(1, "Stripe session ID is required"),
 });
+
+// Zod schema for GET /api/v1/payments (Admin list with search, filter, pagination)
+export const listPaymentsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional().default(""),
+  status: z
+    .preprocess(
+      (val) => (val === "" || val === null ? undefined : val),
+      z.enum(["Pending", "Paid", "Failed"], {
+        error: "Invalid payment status filter",
+      })
+    )
+    .optional(),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(10),
+});

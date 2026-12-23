@@ -1,5 +1,6 @@
 import {
   createStripeCheckoutSession,
+  getAllPayments,
   verifyStripeSessionAndCreateBooking,
 } from "./payment.service.js";
 
@@ -48,5 +49,19 @@ export async function verifyCheckoutSession(req, res) {
       error,
       "Failed to verify payment session"
     );
+  }
+}
+
+// GET /api/v1/payments — Admin list of all verified payments
+export async function listAllPayments(req, res) {
+  try {
+    const query = req.validatedQuery || req.query;
+    const result = await getAllPayments(query);
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    return handleControllerError(res, error, "Failed to fetch payments");
   }
 }

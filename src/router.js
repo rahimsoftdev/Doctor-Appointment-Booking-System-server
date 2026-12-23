@@ -4,6 +4,7 @@ import appointmentRoutes from "./modules/appointments/appointment.routes.js";
 import doctorApplicationRoutes from "./modules/doctorApplications/doctorApplication.routes.js";
 import doctorRoutes from "./modules/doctors/doctor.routes.js";
 import paymentRoutes from "./modules/payments/payment.routes.js";
+import userRoutes from "./modules/users/user.routes.js";
 
 const router = Router();
 
@@ -13,5 +14,6 @@ router.use("/appointments", appointmentRoutes);
 router.use("/doctor-applications", doctorApplicationRoutes);
 router.use("/doctors", doctorRoutes);
 router.use("/payments", paymentRoutes);
+router.use("/users", userRoutes);
 
 export default router;
