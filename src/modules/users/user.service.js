@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Doctor from "../../schemas/doctor.schema.js";
+import HealthPost from "../../schemas/healthPost.schema.js";
 
 function createServiceError(statusCode, message) {
   const error = new Error(message);
@@ -215,4 +216,48 @@ export async function deleteUserByAdmin(targetUserId, adminUser) {
   ]);
 
   return formatAdminUser(targetUser);
+}
+
+// Authenticated user (admin/doctor/patient): update own profile
+export async function updateMyProfileByUser(currentUser, payload) {
+  const db = getDb();
+  const usersCollection = db.collection("user");
+
+  const userDoc = await usersCollection.findOne({
+    email: currentUser.email?.toLowerCase(),
+  });
+
+  if (!userDoc) {
+    throw createServiceError(404, "User account not found");
+  }
+
+  const updates = {
+    name: payload.name.trim(),
+    phone: payload.phone?.trim() || "",
+    address: payload.address?.trim() || "",
+    image: payload.image?.trim() || "",
+    updatedAt: new Date(),
+  };
+
+  await usersCollection.updateOne({ _id: userDoc._id }, { $set: updates });
+
+  const userId = userDoc.id || userDoc._id?.toString();
+  const userEmail = userDoc.email?.toLowerCase();
+
+  // Keep doctor directory and authored health posts synchronized when a doctor updates name/photo
+  if ((userDoc.role || currentUser.role) === "doctor") {
+    await Promise.all([
+      Doctor.updateMany(
+        { $or: [{ userId }, { email: userEmail }] },
+        { $set: { name: updates.name, image: updates.image } }
+      ),
+      HealthPost.updateMany(
+        { doctorUserId: userId },
+        { $set: { doctorName: updates.name, doctorImage: updates.image } }
+      ),
+    ]);
+  }
+
+  const updated = await usersCollection.findOne({ _id: userDoc._id });
+  return formatAdminUser(updated);
 }

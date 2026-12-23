@@ -1,6 +1,7 @@
 import {
   deleteUserByAdmin,
   listAllUsers,
+  updateMyProfileByUser,
   updateUserBlockByAdmin,
   updateUserRoleByAdmin,
 } from "./user.service.js";
@@ -80,5 +81,19 @@ export async function removeUser(req, res) {
     });
   } catch (error) {
     return handleControllerError(res, error, "Failed to delete user");
+  }
+}
+
+// PUT /api/v1/users/me — Authenticated user (admin/doctor/patient) updates own profile
+export async function updateMyProfile(req, res) {
+  try {
+    const user = await updateMyProfileByUser(req.user, req.body);
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      user,
+    });
+  } catch (error) {
+    return handleControllerError(res, error, "Failed to update profile");
   }
 }
