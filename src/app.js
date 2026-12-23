@@ -2,12 +2,13 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
+import { toNodeHandler } from "better-auth/node";
+import { getAuth } from "./config/auth.js";
+import authRoutes from "./modules/auth/auth.routes.js";
 
 const app = express();
 
-// Core middlewares: JSON body parser, cookies, and strict CORS for client origin
-app.use(express.json());
-app.use(cookieParser());
+// Strict CORS allowing credentials (httpOnly cookies) from client origin
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:3000",
@@ -15,7 +16,26 @@ app.use(
   })
 );
 
-// Health check route to verify Express server is running
+// Mount Better Auth handler BEFORE express.json() (Express 5 wildcard syntax)
+app.all("/api/auth/{*any}", (req, res, next) => {
+  const auth = getAuth();
+  if (!auth) {
+    return res.status(503).json({
+      success: false,
+      message: "Authentication service is not initialized",
+    });
+  }
+  return toNodeHandler(auth)(req, res, next);
+});
+
+// Body parser & cookie middleware for modular Express routes
+app.use(express.json());
+app.use(cookieParser());
+
+// Modular Auth API routes (Register, Login, Google JWT Sync, Me, Logout)
+app.use("/api/v1/auth", authRoutes);
+
+// Health check routes
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
