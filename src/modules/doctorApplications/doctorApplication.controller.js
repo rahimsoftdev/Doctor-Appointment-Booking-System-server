@@ -70,14 +70,15 @@ export async function listDoctorApplications(req, res) {
 // PATCH /api/v1/doctor-applications/:id/approve — Admin approves application
 export async function approveDoctorApplication(req, res) {
   try {
-    const application = await approveDoctorApplicationById(
+    const { application, doctor } = await approveDoctorApplicationById(
       req.params.id,
       req.user
     );
     return res.status(200).json({
       success: true,
-      message: "Doctor application approved and user role updated to doctor",
+      message: "Doctor application approved and doctor profile created",
       application,
+      doctor,
     });
   } catch (error) {
     return handleControllerError(

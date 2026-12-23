@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Doctor from "../../schemas/doctor.schema.js";
 import DoctorApplication from "../../schemas/doctorApplication.schema.js";
 
 function createServiceError(statusCode, message) {
@@ -83,7 +84,7 @@ export async function getAllDoctorApplications({
   };
 }
 
-// Approve a pending application and upgrade the applicant's role to doctor
+// Approve a pending application, create/update Doctor profile, and upgrade role to doctor
 export async function approveDoctorApplicationById(applicationId, adminUser) {
   if (!mongoose.Types.ObjectId.isValid(applicationId)) {
     throw createServiceError(400, "Invalid application ID");
@@ -101,25 +102,58 @@ export async function approveDoctorApplicationById(applicationId, adminUser) {
     );
   }
 
+  const db = mongoose.connection.db;
+  if (!db) {
+    throw createServiceError(503, "Database connection not ready");
+  }
+
+  const applicantEmail = application.email.toLowerCase();
+  const userRecord = await db.collection("user").findOne({ email: applicantEmail });
+  if (!userRecord) {
+    throw createServiceError(404, "Applicant user account no longer exists");
+  }
+
+  const doctor = await Doctor.findOneAndUpdate(
+    { userId: application.userId },
+    {
+      $set: {
+        userId: application.userId,
+        applicationId: application._id,
+        name: userRecord.name || application.name,
+        email: applicantEmail,
+        image: userRecord.image || application.image || "",
+        specialization: application.specialization,
+        qualification: application.qualification,
+        licenseNumber: application.licenseNumber,
+        experienceYears: application.experienceYears,
+        consultationFee: application.consultationFee,
+        chamberAddress: application.chamberAddress,
+        bio: application.bio,
+      },
+      $setOnInsert: {
+        availableDays: [],
+        timeSlots: [],
+        blockedDates: [],
+        isAvailable: false,
+      },
+    },
+    { upsert: true, new: true, runValidators: true }
+  );
+
+  await db
+    .collection("user")
+    .updateOne(
+      { email: applicantEmail },
+      { $set: { role: "doctor", updatedAt: new Date() } }
+    );
+
   application.status = "Approved";
   application.rejectionReason = "";
   application.reviewedBy = adminUser.id;
   application.reviewedAt = new Date();
   await application.save();
 
-  const db = mongoose.connection.db;
-  if (!db) {
-    throw createServiceError(503, "Database connection not ready");
-  }
-
-  await db
-    .collection("user")
-    .updateOne(
-      { email: application.email.toLowerCase() },
-      { $set: { role: "doctor", updatedAt: new Date() } }
-    );
-
-  return application;
+  return { application, doctor };
 }
 
 // Reject a pending application with an optional reason
