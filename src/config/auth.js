@@ -34,6 +34,15 @@ export function initAuth() {
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: authBaseURL,
     trustedOrigins,
+    onAPIError: {
+      errorURL: `${clientOrigin}/login`,
+    },
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google"],
+      },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
