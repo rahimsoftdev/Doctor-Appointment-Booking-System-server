@@ -87,12 +87,14 @@ export function initAuth() {
         create: {
           after: async (user) => {
             if (!user?.email) return;
-            sendWelcomeEmail({
-              name: user.name,
-              email: user.email,
-            }).catch((err) => {
+            try {
+              await sendWelcomeEmail({
+                name: user.name,
+                email: user.email,
+              });
+            } catch (err) {
               console.error("Welcome email hook error:", err.message);
-            });
+            }
           },
         },
       },
