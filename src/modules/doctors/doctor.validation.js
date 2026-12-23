@@ -58,3 +58,49 @@ export const updateMyDoctorProfileSchema = z.object({
     .boolean({ error: "isAvailable must be a boolean" })
     .optional(),
 });
+
+// Zod schema for GET /api/v1/doctors (search, filter, sort, pagination)
+export const listDoctorsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional().default(""),
+  specialization: z.string().trim().max(80).optional().default(""),
+  minFee: z
+    .preprocess(
+      (val) =>
+        val === "" || val === null || val === undefined ? undefined : Number(val),
+      z.number({ error: "minFee must be a number" }).min(0)
+    )
+    .optional(),
+  maxFee: z
+    .preprocess(
+      (val) =>
+        val === "" || val === null || val === undefined ? undefined : Number(val),
+      z.number({ error: "maxFee must be a number" }).min(0)
+    )
+    .optional(),
+  day: z
+    .preprocess(
+      (val) => (val === "" || val === null ? undefined : val),
+      z.enum(VALID_DAYS, { error: "Invalid day filter" })
+    )
+    .optional(),
+  sortBy: z
+    .enum(["consultationFee", "experienceYears", "rating", "createdAt"])
+    .optional()
+    .default("createdAt"),
+  order: z.enum(["asc", "desc"]).optional().default("desc"),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(50).optional().default(9),
+});
+
+// Zod schema for GET /api/v1/doctors/:id?date=YYYY-MM-DD
+export const getDoctorDetailsQuerySchema = z.object({
+  date: z
+    .preprocess(
+      (val) => (val === "" || val === null ? undefined : val),
+      z
+        .string()
+        .trim()
+        .regex(DATE_REGEX, "Use YYYY-MM-DD date format")
+    )
+    .optional(),
+});
