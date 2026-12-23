@@ -1,61 +1,8 @@
-import nodemailer from "nodemailer";
-
-let cachedTransporter = null;
-let cachedTransporterKey = "";
-
-// Escape dynamic user values before inserting into HTML template
-function escapeHtml(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-// Create or reuse SMTP transporter (falls back to Ethereal in dev if SMTP creds are unset)
-async function getMailTransporter() {
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT || 465);
-  const user = process.env.SMTP_USER?.trim() || "";
-  const pass = (process.env.SMTP_PASS || "").replace(/\s+/g, "");
-
-  if (user && pass) {
-    const configKey = `${host}:${port}:${user}`;
-    if (cachedTransporter && cachedTransporterKey === configKey) {
-      return { transporter: cachedTransporter, isTestAccount: false };
-    }
-
-    cachedTransporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-    });
-    cachedTransporterKey = configKey;
-    return { transporter: cachedTransporter, isTestAccount: false };
-  }
-
-  // Dev-only fallback so signup flow can still preview emails before SMTP credentials are added
-  if (process.env.NODE_ENV !== "production") {
-    if (!cachedTransporter || cachedTransporterKey !== "ethereal") {
-      const testAccount = await nodemailer.createTestAccount();
-      cachedTransporter = nodemailer.createTransport({
-        host: testAccount.smtp.host,
-        port: testAccount.smtp.port,
-        secure: testAccount.smtp.secure,
-        auth: {
-          user: testAccount.user,
-          pass: testAccount.pass,
-        },
-      });
-      cachedTransporterKey = "ethereal";
-    }
-    return { transporter: cachedTransporter, isTestAccount: true };
-  }
-
-  return null;
-}
+import {
+  escapeHtml,
+  getClientBaseUrl,
+  sendMail,
+} from "../emails/mailClient.js";
 
 // Build responsive HTML congratulations email for newly registered users
 function buildWelcomeEmailHtml({ name, dashboardUrl }) {
@@ -137,35 +84,15 @@ export async function sendWelcomeEmail({ name, email }) {
   if (!email) return null;
 
   try {
-    const resolved = await getMailTransporter();
-    if (!resolved) {
-      console.warn("Skipping welcome email: SMTP credentials not configured.");
-      return null;
-    }
+    const dashboardUrl = `${getClientBaseUrl()}/dashboard`;
 
-    const { transporter, isTestAccount } = resolved;
-    const fromName = process.env.MAIL_FROM_NAME || "MediCare";
-    const fromAddress =
-      process.env.SMTP_USER?.trim() || "no-reply@medicare.local";
-    const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
-    const dashboardUrl = `${clientUrl}/dashboard`;
-
-    const info = await transporter.sendMail({
-      from: `"${fromName}" <${fromAddress}>`,
+    return await sendMail({
       to: email,
       subject: "Congratulations! Welcome to MediCare",
       text: `Congratulations ${name || ""}! You have successfully created your MediCare account. Visit your dashboard: ${dashboardUrl}`,
       html: buildWelcomeEmailHtml({ name, dashboardUrl }),
+      logLabel: "Welcome email",
     });
-
-    if (isTestAccount) {
-      const previewUrl = nodemailer.getTestMessageUrl(info);
-      console.log(`Welcome email preview (Ethereal): ${previewUrl}`);
-    } else {
-      console.log(`Welcome email sent to ${email} (${info.messageId})`);
-    }
-
-    return info;
   } catch (error) {
     console.error("Failed to send welcome email:", error.message);
     return null;

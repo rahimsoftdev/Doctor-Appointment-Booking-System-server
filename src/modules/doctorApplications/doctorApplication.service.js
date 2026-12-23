@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 import Doctor from "../../schemas/doctor.schema.js";
 import DoctorApplication from "../../schemas/doctorApplication.schema.js";
+import {
+  sendDoctorApplicationApprovedEmail,
+  sendNewDoctorApplicationAdminEmail,
+} from "../../emails/doctorApplicationEmails.js";
 
 function createServiceError(statusCode, message) {
   const error = new Error(message);
@@ -43,6 +47,30 @@ export async function createDoctorApplication(user, payload) {
     bio: payload.bio,
     status: "Pending",
   });
+
+  // Notify all active admin accounts via email (non-blocking if SMTP fails)
+  try {
+    const db = mongoose.connection.db;
+    if (db) {
+      const admins = await db
+        .collection("user")
+        .find({ role: "admin", isBlocked: { $ne: true } })
+        .project({ email: 1 })
+        .toArray();
+      const adminEmails = admins
+        .map((admin) => admin.email)
+        .filter(Boolean);
+
+      if (adminEmails.length > 0) {
+        await sendNewDoctorApplicationAdminEmail({
+          adminEmails,
+          application,
+        });
+      }
+    }
+  } catch (emailError) {
+    console.error("Admin notification email error:", emailError.message);
+  }
 
   return application;
 }
@@ -152,6 +180,13 @@ export async function approveDoctorApplicationById(applicationId, adminUser) {
   application.reviewedBy = adminUser.id;
   application.reviewedAt = new Date();
   await application.save();
+
+  // Send congratulations email to the newly approved doctor
+  try {
+    await sendDoctorApplicationApprovedEmail({ application });
+  } catch (emailError) {
+    console.error("Doctor approval email error:", emailError.message);
+  }
 
   return { application, doctor };
 }
