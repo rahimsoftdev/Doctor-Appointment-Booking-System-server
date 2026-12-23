@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import mongoose from "mongoose";
 
 const app = express();
 
@@ -23,9 +24,11 @@ app.get("/", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
+  const isDbConnected = mongoose.connection.readyState === 1;
   res.status(200).json({
     success: true,
     status: "OK",
+    database: isDbConnected ? "connected" : "disconnected",
     timestamp: new Date().toISOString(),
   });
 });
