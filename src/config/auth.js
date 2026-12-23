@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { sendWelcomeEmail } from "../utils/mailer.js";
 
 let authInstance = null;
 
@@ -68,6 +69,22 @@ export function initAuth() {
           type: "string",
           required: false,
           defaultValue: "",
+        },
+      },
+    },
+    // Trigger congratulations email once whenever a new user signs up via Email or Google
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            if (!user?.email) return;
+            sendWelcomeEmail({
+              name: user.name,
+              email: user.email,
+            }).catch((err) => {
+              console.error("Welcome email hook error:", err.message);
+            });
+          },
         },
       },
     },
