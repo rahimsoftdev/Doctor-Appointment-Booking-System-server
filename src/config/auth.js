@@ -19,14 +19,20 @@ export function initAuth() {
     Boolean(process.env.GOOGLE_CLIENT_ID) &&
     Boolean(process.env.GOOGLE_CLIENT_SECRET);
 
+  const clientOrigin = process.env.CLIENT_URL || "http://localhost:3000";
+  const authBaseURL = process.env.BETTER_AUTH_URL || clientOrigin;
+  const trustedOrigins = Array.from(
+    new Set([clientOrigin, authBaseURL, "http://localhost:5000"])
+  );
+
   authInstance = betterAuth({
     database: mongodbAdapter(db, {
       client,
       transaction: false, // Works on both standalone MongoDB and Atlas replica sets
     }),
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
-    trustedOrigins: [process.env.CLIENT_URL || "http://localhost:3000"],
+    baseURL: authBaseURL,
+    trustedOrigins,
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
