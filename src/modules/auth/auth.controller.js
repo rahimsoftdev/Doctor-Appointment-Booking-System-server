@@ -31,7 +31,14 @@ function formatUserResponse(user) {
 // POST /api/v1/auth/register — Email & password registration via Better Auth + JWT cookie
 export async function registerUser(req, res) {
   try {
-    const { name, email, password, phone = "", address = "" } = req.body || {};
+    const {
+      name,
+      email,
+      password,
+      phone = "",
+      address = "",
+      image = "",
+    } = req.body || {};
 
     if (!name || String(name).trim().length < 2) {
       return res.status(400).json({
@@ -55,6 +62,21 @@ export async function registerUser(req, res) {
       });
     }
 
+    const normalizedImage = String(image || "").trim();
+    if (normalizedImage) {
+      try {
+        const parsedUrl = new URL(normalizedImage);
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+          throw new Error("Invalid protocol");
+        }
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid profile image URL",
+        });
+      }
+    }
+
     const db = mongoose.connection.db;
     const existingUser = await db
       .collection("user")
@@ -75,6 +97,7 @@ export async function registerUser(req, res) {
         password: String(password),
         phone: String(phone).trim(),
         address: String(address).trim(),
+        ...(normalizedImage ? { image: normalizedImage } : {}),
       },
       headers: fromNodeHeaders(req.headers),
       asResponse: true,
