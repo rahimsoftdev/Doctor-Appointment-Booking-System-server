@@ -23,7 +23,8 @@ export function verifyJwtToken(token) {
 
 // Store JWT safely in an httpOnly cookie to protect against XSS
 export function setJwtCookie(res, token) {
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd =
+    process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     secure: isProd,
@@ -35,7 +36,8 @@ export function setJwtCookie(res, token) {
 
 // Clear JWT cookie on logout
 export function clearJwtCookie(res) {
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd =
+    process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
   res.clearCookie(COOKIE_NAME, {
     httpOnly: true,
     secure: isProd,

@@ -20,10 +20,14 @@ export function initAuth() {
     Boolean(process.env.GOOGLE_CLIENT_ID) &&
     Boolean(process.env.GOOGLE_CLIENT_SECRET);
 
-  const clientOrigin = process.env.CLIENT_URL || "http://localhost:3000";
+  const clientOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const clientOrigin = clientOrigins[0] || "http://localhost:3000";
   const authBaseURL = process.env.BETTER_AUTH_URL || clientOrigin;
   const trustedOrigins = Array.from(
-    new Set([clientOrigin, authBaseURL, "http://localhost:5000"])
+    new Set([...clientOrigins, authBaseURL, "http://localhost:5000"])
   );
 
   authInstance = betterAuth({

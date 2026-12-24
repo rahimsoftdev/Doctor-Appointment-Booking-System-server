@@ -3,15 +3,44 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import { toNodeHandler } from "better-auth/node";
-import { getAuth } from "./config/auth.js";
+import { connectDB } from "./config/db.js";
+import { getAuth, initAuth } from "./config/auth.js";
 import router from "./router.js";
 
 const app = express();
 
-// Strict CORS allowing credentials (httpOnly cookies) from client origin
+let initPromise = null;
+
+// Lazily connect MongoDB and initialize Better Auth once per runtime/cold-start
+export async function ensureAppInitialized() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      try {
+        await connectDB();
+        initAuth();
+      } catch (error) {
+        initPromise = null;
+        throw error;
+      }
+    })();
+  }
+  await initPromise;
+}
+
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+// Strict CORS allowing credentials (httpOnly cookies) from configured client origin(s)
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
   })
 );
